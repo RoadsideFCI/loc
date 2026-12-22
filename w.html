@@ -161,7 +161,7 @@
       F("สถานที่เกิดเหตุ", "lossPlace"),
       F("วัน เวลาที่นัดหมาย", "apptAt"),
       F("สถานที่นัดหมาย", "apptPlace"),
-      F("การเกิดเหตุเบื้องต้น", "remark"),
+      F("รายละเอียด", "remark"),
       F("ปลายทาง", "dest"),
       F("ชื่อผู้รับเรื่อง", "receiver"),
     ];
@@ -291,7 +291,8 @@
       render($("view"), wo);
       render($("capture"), wo);
       const until = new Date(payload.exp * 1000).toLocaleString("th-TH", { dateStyle: "short", timeStyle: "short", timeZone: "Asia/Bangkok" });
-      $("until").textContent = `ลิงก์ใช้ได้ถึง ${until}`;
+      // 4102444800 = ไม่มีวันหมดอายุ (NO_EXPIRY ใน work_order_link_service.py) → ไม่แสดง
+      $("until").textContent = payload.exp >= 4102444800 ? "" : `ลิงก์ใช้ได้ถึง ${until}`;
       $("msg").hidden = true;
       $("page").hidden = false;
 
@@ -310,6 +311,10 @@
         }
       });
     }
+
+    // เปิดลิงก์ใบงานใหม่ในแท็บเดิม (ต่างกันแค่ส่วนหลัง #) เบราว์เซอร์ไม่โหลดหน้าใหม่ → ใบงานเก่าค้าง → โหลดหน้าใหม่
+    window.addEventListener("hashchange", () => location.reload());
+    window.addEventListener("pageshow", (e) => { if (e.persisted) location.reload(); });
 
     start();
   </script>

@@ -298,6 +298,12 @@
       }
     });
 
+    // เปิดลิงก์ใหม่ในแท็บเดิม (ต่างกันแค่ส่วนหลัง #) เบราว์เซอร์ไม่โหลดหน้าใหม่ → key / topic / expires ของลิงก์เก่าค้าง
+    //   (ขึ้น "ลิงก์นี้หมดอายุ" ต่อ หรือส่งไป topic เก่า) → โหลดหน้าใหม่ทั้งหน้าให้อ่านลิงก์ใหม่
+    // กดย้อนกลับแล้วเบราว์เซอร์คืนหน้าจาก cache (bfcache) → สถานะเก่าค้างเหมือนกัน → โหลดใหม่
+    window.addEventListener("hashchange", () => location.reload());
+    window.addEventListener("pageshow", (e) => { if (e.persisted) location.reload(); });
+
     start();
   </script>
 </body>
