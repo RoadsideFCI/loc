@@ -38,6 +38,9 @@
     #map { height: 58dvh; min-height: 256px; width: 100%; border-radius: 8px; border: 1px solid var(--line); }
     .pin { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -100%); z-index: 1000; pointer-events: none; }
     .recenter { position: absolute; top: 8px; right: 8px; z-index: 1000; width: auto; margin: 0; padding: 8px 10px; font-size: .8rem; background: var(--card); color: var(--text); border: 1px solid var(--line); box-shadow: 0 1px 4px rgba(0,0,0,.2); }
+    .fallback { margin-top: 12px; padding: 12px; border: 1px solid var(--line); border-radius: 8px; }
+    .fallback p { margin: 0 0 8px; }
+    .fallback a { color: var(--primary); overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
     [hidden] { display: none !important; }
   </style>
 </head>
@@ -61,7 +64,15 @@
           <button id="recenter" class="recenter" type="button" hidden>กลับไปตำแหน่งของฉัน</button>
         </div>
         <button id="confirm" type="button">ยืนยันตำแหน่งนี้</button>
-        <p id="failed" class="err" role="alert" hidden>ส่งตำแหน่งไม่สำเร็จ กรุณาลองอีกครั้ง หรือแจ้งสถานที่กับเจ้าหน้าที่</p>
+        <!-- ส่งผ่าน ntfy ไม่สำเร็จ → ให้ลูกค้าคัดลอกลิงก์จุดที่ปักไปส่งให้เจ้าหน้าที่เอง -->
+        <div id="failed" role="alert" hidden>
+          <p class="err">ส่งตำแหน่งอัตโนมัติไม่สำเร็จ กรุณาคัดลอกลิงก์ตำแหน่งด้านล่าง แล้วส่งให้เจ้าหน้าที่ทาง LINE หรือ SMS</p>
+          <div class="fallback">
+            <p>พิกัด: <b id="coords"></b></p>
+            <a id="mapLink" target="_blank" rel="noopener noreferrer"></a>
+            <button id="copy" type="button">คัดลอกลิงก์ตำแหน่ง</button>
+          </div>
+        </div>
       </div>
     </div>
   </main>
@@ -85,6 +96,9 @@
       locating: "กำลังหาตำแหน่ง…",
       sending: "กำลังส่ง…",
       confirm: "ยืนยันตำแหน่งนี้",
+      copy: "คัดลอกลิงก์ตำแหน่ง",
+      copied: "คัดลอกแล้ว",
+      copyFailed: "คัดลอกไม่ได้ กรุณากดค้างที่ลิงก์ด้านบนเพื่อคัดลอก",
       sent: "ส่งตำแหน่งเรียบร้อยแล้ว เจ้าหน้าที่จะติดต่อท่านโดยเร็ว",
       denied: "ไม่ได้เปิดการเข้าถึงตำแหน่ง กรุณาเลื่อนแผนที่ไปยังตำแหน่งของท่านเอง (หรือเปิด Location ให้เบราว์เซอร์ในการตั้งค่าโทรศัพท์ แล้วเปิดลิงก์ใหม่)",
       gpsFailed: "หาตำแหน่งอัตโนมัติไม่สำเร็จ กรุณาเลื่อนแผนที่ไปยังตำแหน่งของท่านเอง",
@@ -184,6 +198,22 @@
       }
     };
 
+    // พิกัด + ลิงก์ Google Maps ของหมุดตอนนี้ (แสดงเมื่อส่งไม่สำเร็จ) — เลื่อนแผนที่แล้วต้องเปลี่ยนตาม ไม่ให้คัดลอกจุดเก่า
+    function showPoint() {
+      const url = `https://www.google.com/maps?q=${center.lat},${center.lng}`;
+      $("coords").textContent = `${center.lat}, ${center.lng}`;
+      $("mapLink").textContent = url;
+      $("mapLink").href = url;
+      $("copy").textContent = TEXT.copy;
+    }
+
+    function setCenter(lat, lng) {
+      const next = { lat: round6(lat), lng: round6(lng) };
+      if (next.lat === center.lat && next.lng === center.lng) return;
+      center = next;
+      showPoint();
+    }
+
     function googleMap(point, zoom) {
       const g = new google.maps.Map($("map"), {
         center: point, zoom,
@@ -194,7 +224,7 @@
       });
       g.addListener("idle", () => {
         const c = g.getCenter();
-        center = { lat: round6(c.lat()), lng: round6(c.lng()) };
+        setCenter(c.lat(), c.lng());
       });
       setView = (p, z) => { g.setCenter(p); g.setZoom(z); };
       map = { google: true, zoom: () => g.getZoom() };
@@ -208,7 +238,7 @@
       }).addTo(m);
       m.on("moveend", () => {
         const c = m.getCenter();
-        center = { lat: round6(c.lat), lng: round6(c.lng) };
+        setCenter(c.lat, c.lng);
       });
       setView = (p, z) => m.setView([p.lat, p.lng], z);
       map = { google: false, zoom: () => m.getZoom() };
@@ -294,7 +324,18 @@
       } catch {
         btn.disabled = false;
         btn.textContent = TEXT.confirm;
+        showPoint();
         show($("failed"));
+        $("failed").scrollIntoView({ block: "nearest" });
+      }
+    });
+
+    $("copy").addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText($("mapLink").href);
+        $("copy").textContent = TEXT.copied;
+      } catch {
+        $("copy").textContent = TEXT.copyFailed; // ลิงก์เลือกข้อความ / กดค้างคัดลอกเองได้
       }
     });
 
